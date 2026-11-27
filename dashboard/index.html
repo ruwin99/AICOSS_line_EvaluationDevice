@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A3G 주행 평가 대시보드</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-icon">A3G</span><h1>자율주행 평가</h1></div>
+  <div class="top-actions">
+    <select id="profile-picker" class="profile-picker" aria-label="팀 프로필 선택"></select>
+    <span class="pill" id="connection"><span class="dot"></span><span></span></span>
+    <button type="button" class="btn" id="connect-wifi" aria-haspopup="dialog">Wi-Fi 연결</button>
+    <button type="button" class="btn settings-button" id="open-settings" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> 설정</button>
+  </div>
+</header>
+<main class="dashboard">
+  <p class="notice" id="connection-note" hidden></p>
+  <p class="notice error" id="usb-note" role="status" hidden></p>
+  <p class="notice error" id="storage-note" hidden>브라우저 저장소를 사용할 수 없어 이 창을 닫으면 프로필과 수신 기록이 사라집니다.</p>
+  <div class="competition-grid">
+    <section class="card track-panel" aria-label="트랙 구성 그림 영역">
+      <div class="panel-head"><h2>트랙</h2></div>
+      <div class="track-blank"></div>
+    </section>
+    <section class="card team-panel" aria-label="팀과 센서 상태">
+      <div class="team-copy">
+        <p class="eyebrow">현재 주행 팀</p>
+        <h2 class="team-name" id="team-name">데모</h2>
+        <p class="current-id" id="current-id"></p>
+        <span class="pill" id="track-state"></span>
+        <div class="demo-controls" id="demo-controls">
+          <button type="button" class="btn" id="demo-left">왼쪽 이탈</button>
+          <button type="button" class="btn" id="demo-right">오른쪽 이탈</button>
+          <button type="button" class="btn" id="demo-return">복귀</button>
+        </div>
+      </div>
+      <div>
+        <div class="sensor-map" aria-label="차량을 위에서 본 센서 위치">
+          <div class="orientation">↑ 전진 방향</div>
+          <div class="car" aria-hidden="true"><span class="car-label">A3G</span></div>
+          <div class="sensor front-l1" data-sensor="0"><b class="sensor-code">LO</b><span>왼쪽 바깥</span><small></small></div>
+          <div class="sensor front-l2" data-sensor="1"><b class="sensor-code">LI</b><span>왼쪽 안쪽</span><small></small></div>
+          <div class="sensor front-r2" data-sensor="3"><b class="sensor-code">RI</b><span>오른쪽 안쪽</span><small></small></div>
+          <div class="sensor front-r1" data-sensor="2"><b class="sensor-code">RO</b><span>오른쪽 바깥</span><small></small></div>
+        </div>
+        <p class="legend"><i class="dot"></i>흰 선을 감지한 센서가 켜집니다.</p>
+      </div>
+    </section>
+    <section class="card stopwatch-panel" id="active-card" aria-label="이탈 스톱워치">
+      <div class="panel-head"><h2>이탈 스톱워치</h2><span class="panel-meta">라인 감지부터 복귀까지</span></div>
+      <div class="stopwatch">
+        <div><div class="stopwatch-digits"><span id="active-time">00:00.000</span></div><p class="metric-detail" id="active-detail">측정값 대기</p></div>
+        <div class="last-result"><p class="eyebrow">직전 이탈</p><b id="last-time">—</b><span class="stopwatch-unit">초</span><p class="metric-detail" id="last-detail">완료 기록 없음</p></div>
+      </div>
+      <div class="history-head"><span>이탈·복귀 기록</span><span id="history-count">0건</span></div>
+      <div class="table-wrap" id="table-wrap" hidden>
+        <table aria-label="완료된 이탈 기록"><thead><tr><th scope="col">번호</th><th scope="col">방향</th><th scope="col">이탈 시간</th><th scope="col">종료 시각</th></tr></thead><tbody id="history"></tbody></table>
+      </div>
+      <p class="empty-history" id="empty-history">복귀하거나 주행을 정지하면 이탈 구간을 기록합니다.</p>
+      <p class="history-foot" id="history-note"></p>
+    </section>
+    <section class="card summary-panel" aria-label="주행 시간과 이탈 비율">
+      <div class="summary-top"><h2>주행 현황</h2><span class="pill" id="run-state">대기</span></div>
+      <div class="run-controls" aria-label="주행 계측 제어">
+        <button type="button" class="btn primary" id="run-start">시작</button>
+        <button type="button" class="btn" id="run-pause" title="일시정지">중단</button>
+        <button type="button" class="btn run-stop" id="run-stop" title="현재 주행 종료">정지</button>
+        <span class="help" id="run-note" role="status"></span>
+      </div>
+      <div class="summary-times">
+        <div><p class="eyebrow">총 주행 시간</p><p class="time-value" id="run-time">00:00.000</p></div>
+        <div><p class="eyebrow">누적 이탈 시간</p><p class="time-value out-value"><span id="total-time">0.000</span><span class="stopwatch-unit">초</span></p></div>
+      </div>
+      <div class="ratio-line"><p class="eyebrow">주행 시간 대비 이탈</p><span class="ratio-value" id="ratio">0.0%</span></div>
+      <div class="ratio-track" role="progressbar" id="ratio-bar" aria-label="이탈 비율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="ratio-fill" id="ratio-fill"></div></div>
+      <p class="summary-detail">라인 위 시간은 이탈에 포함되며, 중단 중에는 두 시간이 모두 멈춥니다.</p>
+    </section>
+  </div>
+</main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">설정</h2><button type="button" class="btn close-button" id="close-settings" aria-label="설정 닫기">×</button></div>
+  <div class="settings-body">
+    <section class="settings-section">
+      <div class="section-title"><h3>팀 프로필</h3><span class="count" id="device-count">0</span></div>
+      <form id="usb-register-form" class="usb-register">
+        <label class="field">프로필 이름<input id="usb-profile-name" required maxlength="60" autocomplete="off" placeholder="예: 검사기 1번" aria-describedby="usb-register-help"></label>
+        <button type="submit" class="btn primary" id="usb-register">등록</button>
+      </form>
+      <p class="help" id="usb-register-help">ESP32를 USB로 꽂고 등록하세요. 장치가 알려주는 Wi-Fi 주소도 자동으로 저장합니다.</p>
+      <p class="help" id="usb-register-status" role="status" hidden></p>
+      <ul class="devices" id="devices"></ul>
+      <div class="settings-actions">
+        <button type="button" class="btn" id="add-device">직접 추가</button>
+        <button type="button" class="btn" id="edit-device">프로필 수정</button>
+        <button type="button" class="btn" id="open-demo">데모 보기</button>
+      </div>
+    </section>
+    <section class="settings-section">
+      <div class="section-title"><h3>장치 연결</h3><button type="button" class="btn" id="usb-device">USB 연결</button></div>
+      <p class="help" id="wifi-ip">USB로 먼저 연결하면 ESP32의 Wi-Fi IP를 확인할 수 있습니다.</p>
+      <div class="form-row">
+        <label class="field">Wi-Fi 이름 · SSID<input id="wifi-ssid" maxlength="32" autocomplete="off" placeholder="2.4 GHz Wi-Fi 이름"></label>
+        <label class="field">Wi-Fi 비밀번호<input id="wifi-password" type="password" maxlength="64" autocomplete="new-password" placeholder="열린 네트워크는 비워두세요"></label>
+      </div>
+      <p class="help">ESP32를 USB로 연결하고 Wi-Fi 정보를 입력하세요. 설정을 적용하면 ESP32가 받은 IP를 대시보드가 자동으로 등록합니다.</p>
+      <div class="settings-actions" style="margin-top:12px">
+        <button type="button" class="btn primary" id="configure-wifi">Wi-Fi 설정·연결</button>
+        <button type="button" class="btn" id="use-wifi" aria-haspopup="dialog">IP로 연결</button>
+      </div>
+      <p id="wifi-setup-note" class="help" role="status"></p>
+    </section>
+    <section class="settings-section">
+      <div class="section-title"><h3>IR 센서 판정값</h3><span class="pill" id="threshold-applied">장치 연결 대기</span></div>
+      <div class="slider-head"><label for="threshold">흰 선 감지 상한값 · 전방 4센서 공통</label><output for="threshold" class="threshold-number" id="threshold-value">100</output></div>
+      <input type="range" id="threshold" min="0" max="4095" step="1" value="100">
+      <div class="range-labels"><span>0 · 낮게</span><span>4095 · 높게</span></div>
+      <div class="raw-readings"><span>LO <b id="raw-lo">—</b></span><span>LI <b id="raw-li">—</b></span><span>RO <b id="raw-ro">—</b></span><span>RI <b id="raw-ri">—</b></span></div>
+      <p class="help">센서값이 이 값 이하면 흰 선으로 판단합니다. 적용 버튼으로 현재 연결된 ESP32에 저장합니다.</p>
+      <div class="form-actions"><button type="button" class="btn primary" id="apply-threshold">센서값 적용</button></div>
+      <p class="help" id="threshold-note" role="status"></p>
+    </section>
+    <section class="settings-section">
+      <div class="section-title"><h3>펌웨어 빌드·업로드</h3><span class="pill" id="bridge-state">로컬 실행 확인 중</span></div>
+      <label class="field">업로드 포트<select id="upload-port"><option value="">포트를 선택하세요</option></select></label>
+      <div class="settings-actions" style="margin-top:12px">
+        <button type="button" class="btn" id="refresh-ports">포트 새로고침</button>
+        <button type="button" class="btn" id="build-firmware">빌드</button>
+        <button type="button" class="btn primary" id="upload-firmware">빌드·업로드</button>
+      </div>
+      <p class="help">start-dashboard.cmd로 실행하면 이 화면에서 PlatformIO를 사용할 수 있습니다. 업로드 전에 대시보드 USB 연결을 자동 해제합니다. 외부 시리얼 모니터도 닫아주세요.</p>
+      <p class="build-status" id="build-status" role="status">전방 4센서 · GPIO32–35 · 2ms 샘플링</p>
+      <pre class="build-log" id="build-log" hidden aria-label="빌드 및 업로드 로그"></pre>
+    </section>
+  </div>
+</dialog>
+<dialog id="device-dialog" aria-labelledby="dialog-title">
+  <form id="device-form" class="device-dialog-body">
+    <h2 id="dialog-title">새 팀 프로필</h2>
+    <label class="field">팀명<input id="device-team" maxlength="60" placeholder="예: 경북대 자율주행팀" autocomplete="off"></label>
+    <label class="field">장치 ID<input id="device-name" required maxlength="32" placeholder="예: detector-01" autocomplete="off"></label>
+    <label class="field">ESP32 상태 주소 · 선택<input id="device-url" maxlength="240" placeholder="예: 192.168.0.42" inputmode="url" autocomplete="off"><small>USB 테스트에서는 비워도 됩니다.</small></label>
+    <p id="form-error" class="form-error" role="alert" hidden></p>
+    <div class="form-actions"><button type="button" class="btn" id="cancel-device">취소</button><button type="submit" class="btn primary">저장</button></div>
+  </form>
+</dialog>
+<dialog id="wifi-dialog" aria-labelledby="wifi-title">
+  <form id="wifi-form" class="device-dialog-body">
+    <h2 id="wifi-title">ESP32 Wi-Fi 연결</h2>
+    <label class="field" id="wifi-name-field">새 프로필 이름<input id="wifi-name" maxlength="60" placeholder="예: 검사기 1번" autocomplete="off"></label>
+    <label class="field">ESP32 IP 또는 상태 주소<input id="wifi-url" required maxlength="240" placeholder="예: 192.168.0.42" inputmode="url" autocomplete="off"></label>
+    <p class="help">노트북과 ESP32가 같은 Wi-Fi에 있어야 합니다. IP를 모르면 USB로 Wi-Fi를 설정하세요.</p>
+    <p id="wifi-note" class="help" role="status"></p>
+    <div class="form-actions"><button type="button" class="btn" id="wifi-via-usb">USB로 Wi-Fi 설정</button><button type="button" class="btn" id="cancel-wifi">닫기</button><button type="submit" class="btn primary" id="confirm-wifi">연결</button></div>
+  </form>
+</dialog>
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const STORAGE = "a3g-dashboard-v1";
+const POLL_MS = 500;
+const USB_COMMAND = new TextEncoder().encode("A3G_STATUS\n");
+const USB_BAUD = 115200;
+const USB_TIMEOUT_MS = 2600;
+const USB_REGISTER_TIMEOUT_MS = 7000;
+const DEMO = Symbol("demo");
+const SIDES = {left:"왼쪽",right:"오른쪽",both:"좌우",unknown:"방향 미확인"};
+const PHASE = {ON_TRACK:"트랙 안",AT_LINE:"라인 위",EXITING:"라인 통과 중",TURNING_BACK:"라인에서 복귀 중",OFF_TRACK:"트랙 이탈",RETURNING:"복귀 판정 중",UNKNOWN:"판정 불가"};
+const RUN_LABELS = {IDLE:"시작 대기",RUNNING:"측정 중",PAUSED:"일시정지",STOPPED:"주행 종료"};
+const RUN_TARGET = {START:"RUNNING",PAUSE:"PAUSED",STOP:"STOPPED"};
+const clock = new Intl.DateTimeFormat("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const finiteMs = (value) => Number.isSafeInteger(value) && value >= 0;
+const seconds = (value) => finiteMs(value) ? (value / 1000).toFixed(3) : "—";
+const stopwatch = (value) => finiteMs(value) ? String(Math.floor(value / 60000)).padStart(2,"0") + ":" + ((value % 60000) / 1000).toFixed(3).padStart(6,"0") : "—";
+const knownSide = (value) => Object.hasOwn(SIDES,value) ? value : "unknown";
+const sensorSides = ["left","left","right","right"];
+const rawReadings = ["raw-lo","raw-li","raw-ro","raw-ri"].map($);
+const sensorNodes = Array.from(document.querySelectorAll("[data-sensor]"), (el) => ({
+  el, label:el.querySelector("small"), index:Number(el.dataset.sensor)
+}));
+let devices = [];
+let selected = DEMO;
+const live = new Map();
+const usbNotes = new Map();
+const runPending = new Set();
+const runNotes = new Map();
+let choosingUsb = false;
+let registeringUsb = false;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE) || "null");
+  if (saved && Array.isArray(saved.devices)) {
+    devices = saved.devices.filter((item) => item && typeof item.key === "string" &&
+      typeof item.id === "string" && typeof item.url === "string" && Array.isArray(item.history));
+    if (devices.some((item) => item.key === saved.selected)) selected = saved.selected;
+  }
+} catch (error) {
+  $("storage-note").hidden = false;
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify({devices,selected:selected === DEMO ? null : selected}));
+  } catch (error) {
+    $("storage-note").hidden = false;
+  }
+}
+
+function createDemo() {
+  return {id:"DEMO-01",team:"데모 주행",state:"IDLE",runId:0,elapsed:0,origin:0,
+    history:[],start:null,side:"unknown",total:0};
+}
+const demo = createDemo();
+
+function demoStatus(now) {
+  const run = demo.elapsed + (demo.state === "RUNNING" ? now - demo.origin : 0);
+  const out = demo.start !== null;
+  const active = out ? Math.max(0,run - demo.start) : 0;
+  const otherSide = demo.side === "left" ? 0 : 2;
+  const hitting = out && active < 500;
+  return {boot:"demo",runId:demo.runId,runState:demo.state,phase:out ? "OFF_TRACK" : "ON_TRACK",out,side:demo.side,active,
+    total:demo.total + active,run,receivedAt:now,
+    raw:sensorSides.map((_,i) => hitting && i === otherSide ? 84 : 3890 + i * 17),
+    hit:sensorSides.map((_,i) => hitting && i === otherSide)};
+}
+
+function recordDemo(side) {
+  if (selected !== DEMO || demo.state !== "RUNNING" || demo.start !== null) return;
+  demo.start = demoStatus(Date.now()).run;
+  demo.side = side;
+  render();
+}
+
+function returnDemo() {
+  if (selected !== DEMO || demo.state !== "RUNNING" || demo.start === null) return;
+  finishDemoExit("return");
+  render();
+}
+
+function finishDemoExit(endReason) {
+  if (demo.start === null) return;
+  const now = Date.now();
+  const duration = demoStatus(now).active;
+  demo.total += duration;
+  demo.history.push({boot:"demo",runId:demo.runId,seq:demo.history.length + 1,duration,
+    side:demo.side,endedAt:now,endReason});
+  demo.start = null;
+  demo.side = "unknown";
+}
+
+function changeDemoRun(action) {
+  const now = Date.now();
+  if (action === "START") {
+    if (demo.state !== "PAUSED") {
+      demo.runId += 1;
+      demo.elapsed = demo.total = 0;
+    }
+    demo.origin = now;
+  } else {
+    demo.elapsed = demoStatus(now).run;
+    if (action === "STOP" && demo.start !== null) {
+      demo.state = "PAUSED";
+      finishDemoExit("stop");
+    }
+  }
+  demo.state = RUN_TARGET[action];
+  render();
+}
+
+function normalizeUrl(value) {
+  if (!value) return "";
+  const url = new URL(/^[a-z][\w+.-]*:\/\//i.test(value) ? value : "http://" + value);
+  if (!["http:","https:"].includes(url.protocol) || url.username || url.password || url.hash) {
+    throw new Error("http 또는 https 주소를 입력해 주세요.");
+  }
+  if (url.pathname === "/") url.pathname = "/api/status";
+  return url.href;
+}
+
+function newProfileKey() {
+  return crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+}
+
+function nextDeviceId() {
+  let number = 1;
+  let id;
+  do {
+    id = "detector-" + String(number++).padStart(2,"0");
+  } while (devices.some((device) => device.id.toLowerCase() === id));
+  return id;
+}
+
+function wifiStatusUrl(ip) {
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return "";
+  const parts = ip.split(".").map(Number);
+  return parts.every((part) => part <= 255) && parts.some((part) => part > 0) ? normalizeUrl(parts.join(".")) : "";
+}
+
+function showDeviceDialog(editing) {
+  const device = editing ? devices.find((item) => item.key === selected) : null;
+  if (editing && !device) return;
+  const dialog = $("device-dialog");
+  dialog.dataset.key = device?.key || "";
+  $("dialog-title").textContent = editing ? "팀 프로필 수정" : "새 팀 프로필";
+  $("device-name").value = device?.id || "";
+  $("device-team").value = device?.team || "";
+  $("device-url").value = device?.url || "";
+  $("form-error").hidden = true;
+  dialog.showModal();
+  $("device-name").focus();
+}
+
+$("device-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const dialog = $("device-dialog");
+  const id = $("device-name").value.trim();
+  const team = $("device-team").value.trim();
+  const existing = devices.find((item) => item.key === dialog.dataset.key);
+  try {
+    if (!id) throw new Error("장치 ID를 입력해 주세요.");
+    if (devices.some((item) => item !== existing && item.id.toLowerCase() === id.toLowerCase())) {
+      throw new Error("이미 등록된 ID입니다.");
+    }
+    let url;
+    try { url = normalizeUrl($("device-url").value.trim()); }
+    catch (error) { throw new Error("ESP32 IP나 http 또는 https 주소를 확인해 주세요."); }
+    if (url && devices.some((item) => item !== existing && item.url === url)) {
+      throw new Error("이 주소는 다른 ID에 이미 등록되어 있습니다.");
+    }
+    if (existing) {
+      if (existing.url !== url) {
+        existing.autoWifi = false;
+        if (live.get(existing.key)?.transport !== "usb") live.delete(existing.key);
+      }
+      Object.assign(existing,{id,team,url});
+      selected = existing.key;
+    } else {
+      const key = newProfileKey();
+      devices.push({key,id,team,url,history:[]});
+      selected = key;
+    }
+    save();
+    dialog.close();
+    render();
+    pollAll();
+  } catch (error) {
+    $("form-error").textContent = error.message;
+    $("form-error").hidden = false;
+  }
+});
+
+$("cancel-device").addEventListener("click", () => $("device-dialog").close());
+$("add-device").addEventListener("click", () => showDeviceDialog(false));
+$("edit-device").addEventListener("click", () => showDeviceDialog(true));
+$("usb-device").addEventListener("click", () => void toggleUsb());
+$("usb-register-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void registerUsbProfile();
+});
+$("open-demo").addEventListener("click", () => select(DEMO));
+$("demo-left").addEventListener("click", () => recordDemo("left"));
+$("demo-right").addEventListener("click", () => recordDemo("right"));
+$("demo-return").addEventListener("click", returnDemo);
+
+function select(key) {
+  selected = key;
+  const threshold = live.get(key)?.snapshot?.threshold ?? devices.find((item) => item.key === key)?.threshold ?? 100;
+  $("threshold").value = threshold;
+  $("threshold-value").value = threshold;
+  $("threshold-note").textContent = "";
+  save();
+  render();
+}
+
+function normalizeStatus(body, receivedAt) {
+  if (!body || typeof body.boot_id !== "string" || !body.boot_id ||
+      !finiteMs(body.uptime_ms) || !finiteMs(body.active_ms) || !finiteMs(body.total_out_ms) ||
+      !finiteMs(body.run_ms) || !finiteMs(body.event_count) ||
+      !Array.isArray(body.events) || ![true,false,null].includes(body.out)) {
+    throw new Error("ESP32 응답 형식이 맞지 않습니다.");
+  }
+  return {boot:body.boot_id,uptime:body.uptime_ms,phase:Object.hasOwn(PHASE,body.track) ? body.track : "UNKNOWN",
+    out:body.out,side:knownSide(body.side),active:body.active_ms,total:body.total_out_ms,
+    run:body.run_ms,count:body.event_count,receivedAt,raw:Array.isArray(body.raw) ? body.raw : [],
+    hit:Array.isArray(body.hit) ? body.hit : [],events:body.events,
+    runId:finiteMs(body.run_id) ? body.run_id : undefined,
+    runState:finiteMs(body.run_id) && Object.hasOwn(RUN_LABELS,body.run_state) ? body.run_state : null,
+    threshold:Number.isInteger(body.threshold) && body.threshold >= 0 && body.threshold <= 4095 ? body.threshold : null,
+    wifiIp:typeof body.wifi_ip === "string" ? body.wifi_ip : "",
+    wifiSetupId:finiteMs(body.wifi_setup_id) ? body.wifi_setup_id : undefined,
+    wifiSetupState:body.wifi_setup_state};
+}
+
+function saveEvents(device, snapshot) {
+  const known = new Set(device.history.filter((e) => e.boot === snapshot.boot && e.runId === snapshot.runId).map((e) => e.seq));
+  let changed = false;
+  for (const event of snapshot.events) {
+    if (!event || !finiteMs(event.seq) || event.seq < 1 || event.seq > snapshot.count ||
+        known.has(event.seq) || !finiteMs(event.duration_ms) ||
+        !finiteMs(event.ended_uptime_ms) || event.ended_uptime_ms > snapshot.uptime) continue;
+    known.add(event.seq);
+    device.history.push({boot:snapshot.boot,runId:snapshot.runId,seq:event.seq,duration:event.duration_ms,
+      endReason:event.end_reason === "stop" ? "stop" : "return",
+      side:knownSide(event.side),endedAt:snapshot.receivedAt - (snapshot.uptime - event.ended_uptime_ms)});
+    changed = true;
+  }
+  if (changed) {
+    device.history.sort((a,b) => a.endedAt - b.endedAt || a.seq - b.seq);
+    save();
+  }
+  return Math.max(0,snapshot.count - known.size);
+}
+
+function acceptStatus(device, entry, snapshot) {
+  entry.snapshot = snapshot;
+  entry.missing = saveEvents(device,snapshot);
+  entry.status = "live";
+}
+
+async function toggleUsb() {
+  if (buildBusy || registeringUsb || wifiSetupKey) return;
+  const device = devices.find((item) => item.key === selected);
+  if (!device || choosingUsb) return;
+  const previous = live.get(device.key);
+  if (previous?.transport === "usb" && previous.port) {
+    if (!previous.opening) await stopUsb(device,previous);
+    return;
+  }
+  usbNotes.delete(device.key);
+  try {
+    await openUsb(device);
+  } catch (error) {
+    if (error.name !== "NotFoundError") usbNotes.set(device.key,error.message);
+    render();
+  }
+}
+
+async function openUsb(device) {
+  if (!navigator.serial) {
+    throw new Error("USB 연결은 데스크톱 Chrome 또는 Edge에서 사용하세요.");
+  }
+
+  let port;
+  choosingUsb = true;
+  try {
+    port = await navigator.serial.requestPort({filters:[{usbVendorId:0x10C4,usbProductId:0xEA60}]});
+  } catch (error) {
+    if (error.name === "NotFoundError") throw error;
+    throw new Error("USB 포트를 선택할 수 없습니다. 브라우저의 시리얼 장치 권한을 확인하세요.");
+  } finally {
+    choosingUsb = false;
+  }
+  if (Array.from(live.values()).some((entry) => entry.transport === "usb" && entry.port === port)) {
+    throw new Error("이 USB 포트는 이미 다른 프로필에 연결되어 있습니다.");
+  }
+
+  const entry = {transport:"usb",status:"loading",port,opening:true};
+  live.set(device.key,entry);
+  render();
+  try {
+    await port.open({baudRate:USB_BAUD});
+    entry.opened = true;
+    entry.reader = port.readable.getReader();
+    entry.writer = port.writable.getWriter();
+    entry.startedAt = Date.now();
+    entry.opening = false;
+    entry.readTask = readUsb(device,entry);
+    entry.interval = setInterval(() => void requestUsbStatus(device,entry),POLL_MS);
+    void requestUsbStatus(device,entry);
+    render();
+    return entry;
+  } catch (error) {
+    await stopUsb(device,entry);
+    throw new Error("COM 포트를 열지 못했습니다. 시리얼 모니터를 닫고 다시 시도하세요.");
+  }
+}
+
+function waitForUsbStatus(entry) {
+  if (entry.snapshot || entry.closing) return Promise.resolve(entry.snapshot);
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => entry.finishWaiting(undefined),USB_REGISTER_TIMEOUT_MS);
+    entry.finishWaiting = (snapshot) => {
+      clearTimeout(timeout);
+      delete entry.finishWaiting;
+      resolve(snapshot);
+    };
+  });
+}
+
+async function registerUsbProfile() {
+  if (registeringUsb || choosingUsb || buildBusy) return;
+  const input = $("usb-profile-name");
+  const note = $("usb-register-status");
+  const team = input.value.trim();
+  const duplicateName = () => devices.some((device) => (device.team || device.id).toLowerCase() === team.toLowerCase());
+  const device = {key:newProfileKey(),id:"",team,url:"",history:[],autoWifi:true};
+  let entry;
+  let registered = false;
+  note.hidden = false;
+  note.className = "help";
+  try {
+    if (!team) throw new Error("프로필 이름을 입력하세요.");
+    if (duplicateName()) throw new Error("이미 등록된 프로필 이름입니다.");
+    registeringUsb = true;
+    note.textContent = "USB 포트를 선택하면 장치 응답을 확인합니다…";
+    render();
+    entry = await openUsb(device);
+    note.textContent = "ESP32 응답을 확인하는 중입니다…";
+    const snapshot = await waitForUsbStatus(entry);
+    if (!snapshot || entry.closing) {
+      throw new Error("ESP32 응답을 받지 못했습니다. esp32-front-usb 펌웨어와 USB 케이블을 확인하세요.");
+    }
+    if (duplicateName()) throw new Error("이미 등록된 프로필 이름입니다.");
+    const url = wifiStatusUrl(snapshot.wifiIp);
+    if (url && devices.some((item) => item.url === url)) {
+      throw new Error("이 장치의 Wi-Fi 주소는 이미 등록되어 있습니다. 기존 프로필을 선택하세요.");
+    }
+    device.id = nextDeviceId();
+    device.url = url;
+    devices.push(device);
+    registered = true;
+    select(device.key);
+    input.value = "";
+    note.textContent = team + " 등록 완료 · " + (url ? "USB 연결 및 Wi-Fi 주소 저장" : "USB 연결됨");
+  } catch (error) {
+    note.className = "form-error";
+    note.textContent = error.name === "NotFoundError" ? "USB 선택이 취소됐습니다. 장치를 연결하고 다시 등록하세요." : error.message;
+  } finally {
+    if (!registered && entry) {
+      await stopUsb(device,entry);
+      if (live.get(device.key) === entry) live.delete(device.key);
+    }
+    registeringUsb = false;
+    render();
+  }
+}
+
+async function requestUsbStatus(device, entry) {
+  if (entry.closing) return;
+  const last = entry.snapshot?.receivedAt ?? entry.startedAt;
+  if (entry.status !== "error" && Date.now() - last > USB_TIMEOUT_MS) {
+    entry.status = "error";
+    entry.error = "USB 포트에서 응답을 기다리는 중입니다. ESP32에 esp32-front-usb 펌웨어가 올라갔는지 확인하세요.";
+    render();
+  }
+  if (entry.sending) return;
+  entry.sending = true;
+  try {
+    await entry.writer.write(USB_COMMAND);
+  } catch (error) {
+    if (!entry.closing) void stopUsb(device,entry,"USB 연결이 끊겼습니다. 케이블과 COM 포트를 확인하고 다시 연결하세요.");
+  } finally {
+    entry.sending = false;
+  }
+}
+
+async function readUsb(device, entry) {
+  const reader = entry.reader;
+  const decoder = new TextDecoder();
+  let pending = "";
+  try {
+    while (!entry.closing) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      const lines = (pending + decoder.decode(value,{stream:true})).split("\n");
+      pending = lines.pop();
+      if (pending.length > 16384) pending = "";
+      let changed = false;
+      for (const line of lines) {
+        const text = line.trim();
+        if (text[0] !== "{" || text.length > 16384) continue;
+        try {
+          const body = JSON.parse(text);
+          if (body?.type !== "a3g_status") continue;
+          const snapshot = normalizeStatus(body,Date.now());
+          acceptStatus(device,entry,snapshot);
+          entry.finishWaiting?.(snapshot);
+          if (device.autoWifi && device.id) {
+            const url = wifiStatusUrl(snapshot.wifiIp);
+            if (url && url !== device.url && !devices.some((item) => item !== device && item.url === url)) {
+              device.url = url;
+              save();
+            }
+          }
+          changed = true;
+        } catch (error) {
+          // Ignore partial or invalid records after a serial reconnect.
+        }
+      }
+      if (changed) render();
+    }
+  } catch (error) {
+    // An unplug may reject the pending read instead of ending the stream.
+  } finally {
+    reader.releaseLock();
+    entry.reader = null;
+  }
+  if (!entry.closing) void stopUsb(device,entry,"USB 연결이 끊겼습니다. 케이블을 확인하고 다시 연결하세요.");
+}
+
+async function stopUsb(device, entry, message) {
+  if (entry.closing) return;
+  entry.closing = true;
+  entry.opening = false;
+  entry.finishWaiting?.(undefined);
+  clearInterval(entry.interval);
+  render();
+  if (entry.reader) {
+    try { await entry.reader.cancel(); } catch (error) { /* Port is already gone. */ }
+    if (entry.readTask) await entry.readTask;
+    else {
+      entry.reader.releaseLock();
+      entry.reader = null;
+    }
+  }
+  if (entry.writer) entry.writer.releaseLock();
+  if (entry.opened) {
+    try { await entry.port.close(); } catch (error) { /* Port is already gone. */ }
+  }
+  entry.port = null;
+  if (message && !(device.autoWifi && device.url)) {
+    entry.status = "error";
+    entry.error = message;
+  } else {
+    live.delete(device.key);
+    pollAll();
+  }
+  render();
+}
+
+async function fetchStatus(url, timeout) {
+  const response = await fetch(url,{signal:AbortSignal.timeout(timeout),cache:"no-store",credentials:"omit"});
+  if (!response.ok) throw new Error("ESP32 응답 HTTP " + response.status);
+  return normalizeStatus(await response.json(),Date.now());
+}
+
+async function poll(device) {
+  if (!device.url) return false;
+  const entry = live.get(device.key) || {status:"loading"};
+  if (entry.transport === "usb" || entry.pending) return false;
+  live.set(device.key,entry);
+  entry.pending = true;
+  try {
+    const snapshot = await fetchStatus(device.url,1800);
+    if (live.get(device.key) !== entry) return false;
+    acceptStatus(device,entry,snapshot);
+  } catch (error) {
+    if (live.get(device.key) !== entry) return false;
+    entry.status = "error";
+    entry.error = error instanceof TypeError || error.name === "TimeoutError"
+      ? "주소와 같은 Wi-Fi 연결을 확인하세요. 브라우저의 로컬 네트워크 또는 CORS 설정도 확인할 수 있습니다." : error.message;
+  } finally {
+    entry.pending = false;
+  }
+  return true;
+}
+
+function pollAll() {
+  for (const device of devices) {
+    if (device.url) void poll(device).then((changed) => { if (changed) render(); });
+  }
+}
+
+function render() {
+  const device = selected === DEMO ? demo : devices.find((item) => item.key === selected);
+  const entry = selected === DEMO ? null : live.get(selected);
+  const snapshot = selected === DEMO ? demoStatus(Date.now()) : entry?.snapshot;
+  const status = selected === DEMO ? "demo" : entry?.status || (device?.url ? "loading" : "idle");
+  const labels = {demo:"데모",live:"연결됨",loading:"연결 중",idle:"주소 미설정",error:"연결 끊김"};
+  const usb = entry?.transport === "usb";
+  $("current-id").textContent = device?.id || "";
+  $("team-name").textContent = device?.team || device?.id || "팀을 선택하세요";
+  const picker = $("profile-picker");
+  const pickerValue = selected === DEMO ? "" : selected;
+  if (picker.dataset.signature !== JSON.stringify(devices.map((d) => [d.key,d.team,d.id]))) {
+    picker.replaceChildren(new Option("데모 주행", ""), ...devices.map((d) => new Option(d.team || d.id,d.key)));
+    picker.dataset.signature = JSON.stringify(devices.map((d) => [d.key,d.team,d.id]));
+  }
+  picker.value = pickerValue;
+  $("edit-device").hidden = selected === DEMO;
+  $("usb-device").hidden = selected === DEMO;
+  $("usb-device").disabled = Boolean(usb && entry.port && (entry.opening || entry.closing));
+  $("usb-device").textContent = usb && entry.port ? "USB 연결 해제" : "USB 연결";
+  $("device-count").textContent = devices.length;
+  $("demo-controls").hidden = selected !== DEMO;
+  $("demo-left").disabled = $("demo-right").disabled = demo.state !== "RUNNING" || demo.start !== null;
+  $("demo-return").disabled = demo.state !== "RUNNING" || demo.start === null;
+  $("open-demo").setAttribute("aria-pressed",String(selected === DEMO));
+
+  const pill = $("connection");
+  pill.className = "pill " + status;
+  pill.firstElementChild.className = "dot " + status;
+  pill.lastElementChild.textContent = (usb ? "USB " : device?.url ? "Wi-Fi " : "") + labels[status];
+
+  const note = $("connection-note");
+  note.hidden = selected === DEMO || status === "live";
+  note.className = "notice" + (status === "error" ? " error" : "");
+  note.textContent = status === "error" ? entry.error :
+    usb ? "USB 포트에서 ESP32 응답을 기다리는 중입니다." :
+    device?.url ? "ESP32 상태를 기다리는 중입니다." : "상단 Wi-Fi 연결을 누르거나 설정에서 USB로 연결하세요.";
+  const usbNote = usbNotes.get(selected);
+  $("usb-note").textContent = usbNote || "";
+  $("usb-note").hidden = !usbNote;
+
+  renderDevices(labels);
+  renderSensors(snapshot,status);
+  renderHistory(device?.history || [], entry?.missing || 0);
+  renderSettings(snapshot,status);
+  renderRunControls(snapshot,status);
+  renderClock();
+}
+
+function renderDevices(labels) {
+  const list = $("devices");
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const buttons = [];
+  for (const device of devices) {
+    const state = live.get(device.key)?.status || (device.url ? "loading" : "idle");
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "device";
+    button.dataset.key = device.key;
+    button.setAttribute("aria-current",String(selected === device.key));
+    const dot = document.createElement("i");
+    dot.className = "dot " + state;
+    const name = document.createElement("span");
+    name.className = "device-name";
+    name.textContent = device.team ? device.team + " · " + device.id : device.id;
+    name.title = device.id;
+    const status = document.createElement("span");
+    status.className = "device-state";
+    status.textContent = (live.get(device.key)?.transport === "usb" ? "USB " : "") + labels[state];
+    button.append(dot,name,status);
+    button.addEventListener("click", () => select(device.key));
+    li.append(button);
+    buttons.push(li);
+  }
+  if (!buttons.length) {
+    const empty = document.createElement("li");
+    empty.className = "side-empty";
+    empty.textContent = "등록된 장치가 없습니다.";
+    buttons.push(empty);
+  }
+  list.replaceChildren(...buttons);
+  if (focused) list.querySelector("[data-key='" + CSS.escape(focused) + "']")?.focus();
+}
+
+function renderSensors(snapshot,status) {
+  const badge = $("track-state");
+  const stale = status === "error";
+  const label = snapshot?.out === true && snapshot.phase === "AT_LINE" ? "라인 위 · 이탈" : PHASE[snapshot?.phase];
+  const measuring = !snapshot?.runState || snapshot.runState === "RUNNING";
+  badge.textContent = stale ? "연결 끊김" : measuring ? (label || "수신 대기") : RUN_LABELS[snapshot.runState];
+  badge.className = "pill" + (snapshot?.out && !stale && measuring ? " error" : "");
+  for (const {el,label,index} of sensorNodes) {
+    const raw = snapshot?.raw[index];
+    const hit = snapshot?.hit[index];
+    const available = !stale && (finiteMs(raw) || typeof hit === "boolean");
+    el.classList.toggle("hit",available && hit === true);
+    el.classList.toggle("exit",!stale && snapshot?.out === true &&
+      (snapshot.side === sensorSides[index] || snapshot.side === "both"));
+    el.classList.toggle("unused",!available);
+    label.textContent = available ? (finiteMs(raw) ? String(raw) : hit ? "감지" : "미감지") : "—";
+  }
+}
+
+function renderHistory(history,missing) {
+  $("history-count").textContent = history.length + "건";
+  $("table-wrap").hidden = !history.length;
+  $("empty-history").hidden = Boolean(history.length);
+  $("history-note").textContent = missing ? "현재 주행에서 이탈 기록 " + missing + "건을 수신하지 못했습니다." :
+    (selected === DEMO ? "데모로 생성된 기록입니다." : "이탈 기록은 이 브라우저에 장치별로 저장됩니다.");
+  if (history === lastHistory && history.length === lastHistoryLength) return;
+  lastHistory = history;
+  lastHistoryLength = history.length;
+  const rows = [];
+  for (let i = history.length - 1; i >= 0; --i) {
+    const event = history[i];
+    const row = document.createElement("tr");
+    const values = [String(i + 1).padStart(2,"0"),SIDES[knownSide(event.side)],seconds(event.duration) + "초",
+      clock.format(event.endedAt) + (event.endReason === "stop" ? " · 정지" : "")];
+    values.forEach((value,index) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      cell.className = index === 1 ? "dir-label" : "num";
+      row.append(cell);
+    });
+    rows.push(row);
+  }
+  $("history").replaceChildren(...rows);
+}
+
+function renderClock() {
+  const isDemo = selected === DEMO;
+  const device = isDemo ? demo : devices.find((item) => item.key === selected);
+  const entry = live.get(selected);
+  const now = Date.now();
+  const snapshot = isDemo ? demoStatus(now) : entry?.snapshot;
+  const connected = isDemo || entry?.status === "live";
+  const moving = connected && snapshot && (!snapshot.runState || snapshot.runState === "RUNNING");
+  const runOffset = moving ? Math.max(0,Math.min(POLL_MS,now - snapshot.receivedAt)) : 0;
+  const active = moving && snapshot.out === true;
+  const offset = active ? runOffset : 0;
+  const last = snapshot?.runState ? device?.history.findLast((event) => event.boot === snapshot.boot && event.runId === snapshot.runId) : device?.history.at(-1);
+  $("active-card").classList.toggle("active",active);
+  $("active-time").textContent = stopwatch(snapshot ? snapshot.active + offset : undefined);
+  $("total-time").textContent = seconds(snapshot ? snapshot.total + offset : undefined);
+  $("run-time").textContent = stopwatch(snapshot ? snapshot.run + runOffset : undefined);
+  $("last-time").textContent = seconds(last?.duration);
+  $("active-detail").textContent = active ? SIDES[snapshot.side] + " · " + PHASE[snapshot.phase] :
+    connected && snapshot ? (moving ? PHASE[snapshot.phase] : RUN_LABELS[snapshot.runState]) : snapshot ? "마지막 수신 시점" : "측정값 대기";
+  const ratio = snapshot?.run ? Math.min(100,100 * (snapshot.total + offset) / (snapshot.run + runOffset)) : 0;
+  $("ratio").textContent = ratio.toFixed(1) + "%";
+  $("ratio-fill").style.width = ratio + "%";
+  $("ratio-bar").setAttribute("aria-valuenow",ratio.toFixed(1));
+  $("last-detail").textContent = last ? SIDES[knownSide(last.side)] + " · " + (last.endReason === "stop" ? "정지" : clock.format(last.endedAt)) : "완료 기록 없음";
+}
+
+function canChangeRun(action,state) {
+  if (!state) return false;
+  if (action === "START") return state !== "RUNNING";
+  if (action === "PAUSE") return state === "RUNNING";
+  return state === "RUNNING" || state === "PAUSED";
+}
+
+function renderRunControls(snapshot,status) {
+  const state = snapshot?.runState;
+  const enabled = (status === "live" || status === "demo") && !buildBusy && !runPending.has(selected);
+  const badge = $("run-state");
+  badge.textContent = RUN_LABELS[state] || "측정 상태 미수신";
+  badge.className = "pill" + (state === "RUNNING" ? " live" : state === "PAUSED" ? " demo" : "");
+  $("run-start").textContent = state === "PAUSED" ? "시작 · 재개" : "시작";
+  for (const action of Object.keys(RUN_TARGET)) {
+    $("run-" + action.toLowerCase()).disabled = !enabled || !canChangeRun(action,state);
+  }
+  $("run-note").textContent = runNotes.get(selected) ||
+    (status === "live" && !state ? "주행 제어를 쓰려면 최신 esp32-front-usb 펌웨어를 올리세요." : "");
+}
+
+async function changeRun(action) {
+  if (selected === DEMO) {
+    if (canChangeRun(action,demo.state)) changeDemoRun(action);
+    return;
+  }
+  const key = selected;
+  const device = devices.find((item) => item.key === key);
+  const entry = live.get(key);
+  const before = entry?.snapshot;
+  if (!device || entry?.status !== "live" || !canChangeRun(action,before?.runState) || runPending.has(key) || buildBusy) return;
+  runPending.add(key);
+  runNotes.set(key,"ESP32 확인 중…");
+  render();
+  try {
+    if (entry.transport === "usb") {
+      await entry.writer.write(new TextEncoder().encode("A3G_RUN " + action + "\n"));
+      void requestUsbStatus(device,entry);
+    } else {
+      const response = await fetch(new URL("/api/run",device.url),{method:"POST",body:new URLSearchParams({action}),signal:AbortSignal.timeout(3500)});
+      if (!response.ok) throw new Error("ESP32가 명령을 받지 못했습니다. HTTP " + response.status);
+    }
+    const expectedId = before.runId + (action === "START" && before.runState !== "PAUSED" ? 1 : 0);
+    const deadline = performance.now() + 4000;
+    while (performance.now() < deadline) {
+      const current = live.get(key);
+      const snapshot = current?.snapshot;
+      if (current?.status === "live" && snapshot?.boot === before.boot &&
+          snapshot.runId === expectedId && snapshot.runState === RUN_TARGET[action]) {
+        runNotes.delete(key);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve,100));
+    }
+    throw new Error("측정 상태를 확인하지 못했습니다. ESP32 연결을 확인하세요.");
+  } catch (error) {
+    runNotes.set(key,error.message);
+  } finally {
+    runPending.delete(key);
+    render();
+  }
+}
+
+let bridgeReady = false;
+let buildBusy = false;
+let applyingThreshold = false;
+let wifiConnecting = false;
+let wifiSetupKey = null;
+const wifiSetupNotes = new Map();
+
+function openSettings() {
+  const snapshot = live.get(selected)?.snapshot;
+  $("threshold").value = snapshot?.threshold ?? devices.find((d) => d.key === selected)?.threshold ?? 100;
+  $("threshold-value").value = $("threshold").value;
+  const dialog = $("settings-dialog");
+  if (!dialog.open) dialog.showModal();
+  void refreshBridge();
+}
+$("open-settings").addEventListener("click", openSettings);
+$("wifi-via-usb").addEventListener("click", () => {
+  $("wifi-dialog").close();
+  openSettings();
+  if (selected === DEMO) $("usb-profile-name").focus();
+  else $("wifi-ssid").focus();
+});
+$("close-settings").addEventListener("click", () => $("settings-dialog").close());
+$("profile-picker").addEventListener("change", (event) => select(event.target.value || DEMO));
+$("connect-wifi").addEventListener("click", openWifiDialog);
+$("use-wifi").addEventListener("click", openWifiDialog);
+$("configure-wifi").addEventListener("click", () => void configureWifi());
+$("cancel-wifi").addEventListener("click", () => $("wifi-dialog").close());
+$("wifi-dialog").addEventListener("cancel", (event) => { if (wifiConnecting) event.preventDefault(); });
+$("wifi-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void submitWifi();
+});
+for (const action of Object.keys(RUN_TARGET)) {
+  $("run-" + action.toLowerCase()).addEventListener("click", () => void changeRun(action));
+}
+$("threshold").addEventListener("input", () => {
+  $("threshold-value").value = $("threshold").value;
+  $("threshold-note").textContent = "변경한 값을 장치에 적용해 주세요.";
+});
+$("apply-threshold").addEventListener("click", () => void applyThreshold());
+$("refresh-ports").addEventListener("click", () => void refreshBridge());
+$("build-firmware").addEventListener("click", () => void buildFirmware(false));
+$("upload-firmware").addEventListener("click", () => void buildFirmware(true));
+
+function renderSettings(snapshot,status) {
+  const actual = snapshot?.threshold;
+  const real = selected !== DEMO;
+  $("threshold-applied").textContent = real && actual !== null && actual !== undefined ? "장치 적용값 " + actual : "적용값 수신 대기";
+  rawReadings.forEach((reading, index) => { reading.textContent = snapshot?.raw[index] ?? "—"; });
+  $("apply-threshold").disabled = !real || status !== "live" || actual === null || actual === undefined || buildBusy || applyingThreshold;
+  $("threshold").disabled = applyingThreshold;
+  const device = devices.find((item) => item.key === selected);
+  const entry = live.get(selected);
+  const address = wifiStatusUrl(snapshot?.wifiIp) || device?.url;
+  $("wifi-ip").textContent = address ? "ESP32 Wi-Fi 주소 · " + address.replace(/^https?:\/\//i, "").split("/")[0] : "USB로 먼저 연결하면 ESP32의 Wi-Fi IP를 확인할 수 있습니다.";
+  $("connect-wifi").disabled = $("use-wifi").disabled = buildBusy || registeringUsb || wifiConnecting || Boolean(wifiSetupKey) || runPending.has(selected);
+  $("build-firmware").disabled = $("upload-firmware").disabled = !bridgeReady || buildBusy || applyingThreshold || registeringUsb || choosingUsb || wifiConnecting || Boolean(wifiSetupKey) || runPending.size > 0;
+  $("refresh-ports").disabled = buildBusy;
+  $("upload-port").disabled = buildBusy;
+  $("wifi-ssid").disabled = $("wifi-password").disabled = buildBusy || Boolean(wifiSetupKey);
+  $("configure-wifi").disabled = buildBusy || registeringUsb || wifiConnecting || Boolean(wifiSetupKey) || runPending.has(selected);
+  $("usb-device").disabled ||= buildBusy || registeringUsb || wifiConnecting || Boolean(wifiSetupKey) || runPending.has(selected);
+  $("usb-profile-name").disabled = $("usb-register").disabled = buildBusy || registeringUsb || Boolean(wifiSetupKey);
+  const wifiNote = wifiSetupNotes.get(selected);
+  $("wifi-setup-note").textContent = wifiNote?.text || "";
+  $("wifi-setup-note").className = wifiNote?.error ? "form-error" : "help";
+}
+
+async function applyThreshold() {
+  const device = devices.find((d) => d.key === selected);
+  const entry = live.get(selected);
+  if (!device || entry?.status !== "live" || applyingThreshold || buildBusy) return;
+  const threshold = Number($("threshold").value);
+  applyingThreshold = true;
+  $("threshold-note").textContent = "장치 적용 확인 중…";
+  render();
+  try {
+    if (entry.transport === "usb") {
+      await entry.writer.write(new TextEncoder().encode("A3G_THRESHOLD " + threshold + "\n"));
+    } else {
+      const response = await fetch(new URL("/api/config",device.url),{method:"POST",body:new URLSearchParams({threshold}),signal:AbortSignal.timeout(4000)});
+      if (!response.ok) throw new Error("장치가 설정을 받지 못했습니다. HTTP " + response.status);
+    }
+    const until = Date.now() + 4500;
+    while (Date.now() < until) {
+      const current = live.get(device.key);
+      if (current?.snapshot?.threshold === threshold && current.status === "live") {
+        device.threshold = threshold;
+        save();
+        if (selected === device.key) $("threshold-note").textContent = "ESP32 적용 및 저장 확인 · " + threshold;
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve,150));
+    }
+    throw new Error("적용값을 확인하지 못했습니다. 연결 상태와 펌웨어를 확인한 뒤 다시 적용하세요.");
+  } catch (error) {
+    if (selected === device.key) $("threshold-note").textContent = error.message;
+  } finally {
+    applyingThreshold = false;
+    render();
+  }
+}
+
+function openWifiDialog() {
+  const device = devices.find((item) => item.key === selected);
+  const entry = live.get(selected);
+  const dialog = $("wifi-dialog");
+  dialog.dataset.key = device?.key || "";
+  $("wifi-name-field").hidden = Boolean(device);
+  $("wifi-name").required = !device;
+  $("wifi-name").value = "";
+  $("wifi-url").value = wifiStatusUrl(entry?.snapshot?.wifiIp) || device?.url || "";
+  $("wifi-note").textContent = "";
+  dialog.showModal();
+}
+
+async function submitWifi() {
+  if (wifiConnecting || buildBusy) return;
+  const dialog = $("wifi-dialog");
+  const note = $("wifi-note");
+  wifiConnecting = true;
+  $("wifi-via-usb").disabled = $("cancel-wifi").disabled = $("confirm-wifi").disabled = true;
+  note.className = "help";
+  note.textContent = "ESP32 응답을 확인하는 중입니다…";
+  render();
+  try {
+    await connectWifi(dialog.dataset.key,$("wifi-url").value.trim(),$("wifi-name").value.trim());
+    dialog.close();
+    if ($("settings-dialog").open) $("settings-dialog").close();
+  } catch (error) {
+    note.className = "form-error";
+    note.textContent = error instanceof TypeError || error.name === "TimeoutError"
+      ? "ESP32에 닿지 못했습니다. IP, 같은 Wi-Fi 연결, 브라우저의 로컬 네트워크 권한을 확인하세요." : error.message;
+  } finally {
+    wifiConnecting = false;
+    $("wifi-via-usb").disabled = $("cancel-wifi").disabled = $("confirm-wifi").disabled = false;
+    render();
+  }
+}
+
+async function connectWifi(key,address,team) {
+  let device = devices.find((item) => item.key === key);
+  if (!device && !team) throw new Error("새 프로필 이름을 입력하세요.");
+  if (!device && devices.some((item) => (item.team || item.id).toLowerCase() === team.toLowerCase())) {
+    throw new Error("이미 등록된 프로필 이름입니다.");
+  }
+  let url;
+  try { url = normalizeUrl(address); } catch (error) { throw new Error("ESP32 IP 또는 상태 주소를 확인하세요."); }
+  if (!url) throw new Error("ESP32 IP 또는 상태 주소를 입력하세요.");
+  if (devices.some((item) => item !== device && item.url === url)) throw new Error("다른 프로필에 이미 등록된 Wi-Fi 주소입니다.");
+  const usb = live.get(device?.key);
+  if (usb?.opening || usb?.closing) throw new Error("USB 연결 처리가 끝난 뒤 다시 시도하세요.");
+  const snapshot = await fetchStatus(url,4000);
+  if (runPending.has(device?.key)) throw new Error("주행 명령 처리가 끝난 뒤 Wi-Fi로 연결하세요.");
+  if (usb?.transport === "usb" && usb.snapshot && snapshot.boot !== usb.snapshot.boot) {
+    throw new Error("현재 USB 장치와 다른 ESP32가 응답했습니다. 해당 장치의 IP를 확인하세요.");
+  }
+  if (!device) {
+    device = {key:newProfileKey(),id:nextDeviceId(),team,url,history:[]};
+    devices.push(device);
+  }
+  device.url = url;
+  usbNotes.delete(device.key);
+  if (usb?.transport === "usb" && usb.port) await stopUsb(device,usb);
+  const entry = {};
+  live.set(device.key,entry);
+  acceptStatus(device,entry,snapshot);
+  select(device.key);
+}
+
+async function configureWifi() {
+  if (wifiSetupKey || wifiConnecting || buildBusy || registeringUsb || runPending.has(selected)) return;
+  const key = selected;
+  const device = devices.find((item) => item.key === key);
+  const entry = live.get(key);
+  const report = (text,error = false) => {
+    wifiSetupNotes.set(key,{text,error});
+    render();
+  };
+  if (!device || entry?.transport !== "usb" || entry.status !== "live" || entry.closing) {
+    report("설정에서 ESP32를 USB로 등록하거나 기존 프로필을 USB로 연결하세요.",true);
+    return;
+  }
+  if (entry.snapshot?.wifiSetupId === undefined) {
+    report("USB Wi-Fi 설정을 사용하려면 최신 esp32-front-usb 펌웨어를 한 번 올리세요.",true);
+    return;
+  }
+  const ssid = $("wifi-ssid").value;
+  const password = $("wifi-password").value;
+  const encoder = new TextEncoder();
+  const ssidBytes = encoder.encode(ssid);
+  const passwordBytes = encoder.encode(password);
+  if (!ssidBytes.length || ssidBytes.length > 32 || /[\x00-\x1f]/.test(ssid)) {
+    report("Wi-Fi 이름을 1~32바이트로 입력하세요.",true);
+    return;
+  }
+  const passwordLength = passwordBytes.length;
+  if (passwordLength && (/[\x00-\x1f]/.test(password) ||
+      !(passwordLength >= 8 && passwordLength <= 63) && !/^[0-9a-f]{64}$/i.test(password))) {
+    report("비밀번호는 8~63바이트 또는 64자리 16진수로 입력하세요. 열린 Wi-Fi는 비워두세요.",true);
+    return;
+  }
+  const hex = (bytes) => Array.from(bytes,(byte) => byte.toString(16).padStart(2,"0")).join("");
+  const id = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  wifiSetupKey = key;
+  report("ESP32가 Wi-Fi에 연결하고 IP를 받는 중입니다…");
+  try {
+    await entry.writer.write(encoder.encode(`A3G_WIFI ${id} ${hex(ssidBytes)} ${hex(passwordBytes) || "-"}\n`));
+    const deadline = performance.now() + 23000;
+    while (performance.now() < deadline) {
+      if (entry.closing || live.get(key) !== entry) throw new Error("USB 연결이 끊겼습니다. 다시 연결하고 설정하세요.");
+      const snapshot = entry.snapshot;
+      if (snapshot?.wifiSetupId === id) {
+        if (snapshot.wifiSetupState === "invalid") throw new Error("ESP32가 Wi-Fi 정보를 읽지 못했습니다.");
+        if (snapshot.wifiSetupState === "failed") throw new Error("ESP32가 IP를 받지 못했습니다. 2.4GHz Wi-Fi 이름과 비밀번호를 확인하세요.");
+        if (["saved","connected"].includes(snapshot.wifiSetupState)) {
+          const url = wifiStatusUrl(snapshot.wifiIp);
+          if (!url) throw new Error("ESP32의 Wi-Fi 주소를 확인하지 못했습니다. USB 연결을 유지하고 다시 시도하세요.");
+          if (devices.some((item) => item !== device && item.url === url)) throw new Error("이 IP가 다른 프로필에 등록되어 있습니다. 해당 프로필의 주소를 먼저 확인하세요.");
+          device.url = url;
+          device.autoWifi = true;
+          save();
+          $("wifi-password").value = "";
+          const ip = new URL(url).host;
+          const savedNote = snapshot.wifiSetupState === "connected" ? " · 장치 재부팅 후 다시 설정 필요" : "";
+          try {
+            await connectWifi(key,url,"");
+            report("Wi-Fi 연결 완료 · " + ip + savedNote);
+          } catch (error) {
+            report("IP 저장 완료 · " + ip + " · USB 연결 유지 중. PC도 같은 Wi-Fi에 연결한 뒤 상단 Wi-Fi 연결을 누르세요." + savedNote,true);
+          }
+          return;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve,150));
+    }
+    throw new Error("ESP32의 설정 응답을 확인하지 못했습니다. USB 연결을 확인하고 다시 시도하세요.");
+  } catch (error) {
+    report(error.message,true);
+  } finally {
+    wifiSetupKey = null;
+    render();
+  }
+}
+
+async function localApi(path, options = {}) {
+  const response = await fetch("/api/local/" + path,{...options,signal:AbortSignal.timeout(12000)});
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || "로컬 도구 오류 · HTTP " + response.status);
+  return body;
+}
+
+async function refreshBridge() {
+  if (!["http:","https:"].includes(location.protocol)) {
+    $("bridge-state").textContent = "로컬 실행 필요";
+    $("build-status").textContent = "dashboard 폴더의 start-dashboard.cmd를 실행한 뒤 열린 화면을 사용하세요.";
+    bridgeReady = false;
+    render();
+    return;
+  }
+  try {
+    const status = await localApi("status");
+    bridgeReady = status.platformio;
+    $("bridge-state").textContent = bridgeReady ? "PlatformIO 연결됨" : "PlatformIO 설치 필요";
+    if (!bridgeReady) $("build-status").textContent = "VS Code에 PlatformIO IDE 확장을 설치하세요.";
+    if (status.job?.running && !buildBusy) {
+      buildBusy = true;
+      void watchBuild(status.job.id);
+    }
+    if (bridgeReady && !buildBusy) {
+      const {ports} = await localApi("ports");
+      const picker = $("upload-port");
+      const previous = picker.value;
+      picker.replaceChildren(new Option("포트를 선택하세요",""),...ports.map((p) => new Option(p.port + " · " + p.description,p.port)));
+      if (ports.some((p) => p.port === previous)) picker.value = previous;
+      else if (ports.length === 1) picker.value = ports[0].port;
+    }
+  } catch (error) {
+    bridgeReady = false;
+    $("bridge-state").textContent = "로컬 도구 연결 실패";
+    $("build-status").textContent = "start-dashboard.cmd 실행 상태를 확인하세요. " + error.message;
+  }
+  render();
+}
+
+async function buildFirmware(upload) {
+  if (!bridgeReady || buildBusy || applyingThreshold || registeringUsb || choosingUsb || wifiConnecting || wifiSetupKey || runPending.size) return;
+  const port = $("upload-port").value;
+  if (upload && !port) {
+    $("build-status").textContent = "업로드할 COM 포트를 선택하세요.";
+    return;
+  }
+  buildBusy = true;
+  render();
+  try {
+    if (upload) {
+      for (const device of devices) {
+        const entry = live.get(device.key);
+        if (entry?.transport === "usb" && entry.port) await stopUsb(device,entry);
+      }
+    }
+    const job = await localApi("build",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({upload,port,ssid:$("wifi-ssid").value,password:$("wifi-password").value,threshold:Number($("threshold").value)})
+    });
+    await watchBuild(job.id);
+  } catch (error) {
+    $("build-status").textContent = error.message;
+    buildBusy = false;
+    render();
+  }
+}
+
+async function watchBuild(id) {
+  $("build-log").hidden = false;
+  try {
+    for (;;) {
+      const job = await localApi("jobs/" + id);
+      $("build-status").textContent = job.running ? (job.upload ? "빌드·업로드 중…" : "빌드 중…") : job.exit_code === 0 ?
+        (job.upload ? "업로드 완료 · USB를 다시 연결해 주세요." : "빌드 완료") : "실패 · 아래 로그를 확인하세요.";
+      const log = $("build-log");
+      log.textContent = job.log;
+      log.scrollTop = log.scrollHeight;
+      if (!job.running) break;
+      await new Promise((resolve) => setTimeout(resolve,750));
+    }
+  } catch (error) {
+    $("build-status").textContent = "진행 상태 수신 실패 · 설정을 다시 열어 확인하세요. " + error.message;
+  } finally {
+    buildBusy = false;
+    render();
+  }
+}
+
+let lastHistory;
+let lastHistoryLength = -1;
+render();
+pollAll();
+setInterval(pollAll,POLL_MS);
+setInterval(renderClock,50);
+</script>
+</body>
+</html>
